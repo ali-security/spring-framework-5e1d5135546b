@@ -31,6 +31,11 @@ import org.springframework.core.io.UrlResource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * Unit tests for {@link PathResourceResolver}.
@@ -153,6 +158,19 @@ public class PathResourceResolverTests {
 				"", Collections.singletonList(webjarsLocation), null).block(TIMEOUT);
 
 		assertThat(path).isNull();
+	}
+
+	@Test // CVE-2026-22745
+	public void nonExistentResourceIsNotCheckedForReadability() throws IOException {
+		Resource location = mock(Resource.class);
+		Resource resource = mock(Resource.class);
+		given(location.createRelative(any())).willReturn(resource);
+		given(resource.exists()).willReturn(false);
+		given(resource.isReadable()).willReturn(true);
+
+		assertThat(this.resolver.getResource("missing.txt", location).block(TIMEOUT)).isNull();
+		verify(resource).exists();
+		verify(resource, never()).isReadable();
 	}
 
 	private Resource getResource(String filePath) {

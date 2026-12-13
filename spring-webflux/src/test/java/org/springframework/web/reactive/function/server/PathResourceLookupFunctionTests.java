@@ -35,6 +35,8 @@ import org.springframework.web.testfixture.server.MockServerWebExchange;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Arjen Poutsma
@@ -142,6 +144,25 @@ public class PathResourceLookupFunctionTests {
 		StepVerifier.create(function.apply(request))
 				.expectComplete()
 				.verify();
+	}
+
+	@Test // CVE-2026-22745
+	public void nonExistentResourceIsNotCheckedForReadability() throws Exception {
+		Resource location = mock(Resource.class);
+		Resource resource = mock(Resource.class);
+		given(location.createRelative(any())).willReturn(resource);
+		given(resource.exists()).willReturn(false);
+		given(resource.isReadable()).willReturn(true);
+
+		PathResourceLookupFunction function = new PathResourceLookupFunction("/resources/**", location);
+		MockServerHttpRequest mockRequest = MockServerHttpRequest.get("https://localhost/resources/missing.txt").build();
+		ServerRequest request = new DefaultServerRequest(MockServerWebExchange.from(mockRequest), Collections.emptyList());
+
+		StepVerifier.create(function.apply(request))
+				.expectComplete()
+				.verify();
+		verify(resource).exists();
+		verify(resource, never()).isReadable();
 	}
 
 	@Test
